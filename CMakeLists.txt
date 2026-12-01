@@ -4,6 +4,13 @@ project(pg_tpch VERSION
   1.0.0
   LANGUAGES CXX C)
 
+# Without a build type CMake passes no -O flag at all and everything, including
+# the dbgen generator, is built at -O0. Default to an optimized build that
+# keeps debug info; -DCMAKE_BUILD_TYPE=... still overrides it.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+endif()
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_EXPORT_COMPILE_COMMANDS on)
 set(CMAKE_POSITION_INDEPENDENT_CODE TRUE)
