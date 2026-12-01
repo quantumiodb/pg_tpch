@@ -73,8 +73,12 @@ target_link_libraries(pg_tpch tpch pq)
 
 cmake_host_system_information(RESULT core_num QUERY NUMBER_OF_LOGICAL_CORES)
 
+# Record the core count in a copy of pre_prepare.sql in the build tree;
+# appending to the source file grew it by one line per configure.
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/src/pre_prepare.sql
+  ${CMAKE_CURRENT_BINARY_DIR}/pre_prepare.sql COPYONLY)
 file(APPEND
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/pre_prepare.sql
+  ${CMAKE_CURRENT_BINARY_DIR}/pre_prepare.sql
   "update tpch.tpch_host_info set host_core = ${core_num};\n")
 
 set(TPCH_CURR_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/tpch)
@@ -96,7 +100,7 @@ install(
 
 install(
   FILES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/pre_prepare.sql
+    ${CMAKE_CURRENT_BINARY_DIR}/pre_prepare.sql
     ${CMAKE_CURRENT_SOURCE_DIR}/src/post_prepare.sql
   DESTINATION
     ${TPCH_INSTALL_DIR}
