@@ -43,12 +43,14 @@ DECLARE
     t1_total INT;
     t2_total INT;
     step INT;
+    -- per-table row counts; kept in variables rather than a temp table so
+    -- the long-running load does not write to a temp relation
+    tab_names TEXT[] := '{}';
+    tab_counts INT[] := '{}';
 BEGIN
     SELECT count(*) INTO num_segs
     FROM gp_segment_configuration
     WHERE role = 'p' AND content >= 0;
-
-    CREATE TEMP TABLE temp_count_table(c_name TEXT, c_count INT);
 
     FOR rec IN SELECT table_name, status, child FROM tpch.tpch_tables WHERE status != 2 LOOP
         t1_total := 0;
@@ -64,22 +66,24 @@ BEGIN
             END;
         END LOOP;
 
-        INSERT INTO temp_count_table VALUES(rec.table_name, t1_total);
+        tab_names := tab_names || rec.table_name::text;
+        tab_counts := tab_counts || t1_total;
 
         IF rec.status = 1 THEN
-            INSERT INTO temp_count_table VALUES(rec.child, t2_total);
+            tab_names := tab_names || rec.child::text;
+            tab_counts := tab_counts || t2_total;
         END IF;
     END LOOP;
 
-    FOR rec IN SELECT c_name, sum(c_count) AS count FROM temp_count_table GROUP BY c_name ORDER BY 2 LOOP
+    FOR rec IN SELECT c_name, sum(c_count) AS count
+               FROM unnest(tab_names, tab_counts) AS u(c_name, c_count)
+               GROUP BY c_name ORDER BY 2 LOOP
         tab := rec.c_name;
         row_count := rec.count;
         EXECUTE 'REINDEX TABLE ' || rec.c_name;
         EXECUTE 'ANALYZE ' || rec.c_name;
         RETURN NEXT;
     END LOOP;
-
-    DROP TABLE temp_count_table;
 END;
 $$ LANGUAGE plpgsql;
 
