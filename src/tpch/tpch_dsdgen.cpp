@@ -30,6 +30,7 @@ extern "C" {
 #include <libpq/pqformat.h>
 #include <miscadmin.h>
 #include <utils/builtins.h>
+#include <utils/guc.h>
 #include <utils/lsyscache.h>
 }
 
@@ -236,9 +237,17 @@ class TableLoader {
     initStringInfo(&sql);
     appendStringInfo(&sql, "INSERT INTO %s VALUES %s", table_.c_str(), batch_buf_.data);
 
+    // Plan the batched multi-row INSERT ... VALUES with the planner: ORCA
+    // spends ~2.5x longer on each of them. The setting only lasts for this
+    // statement.
+    int save_nestlevel = NewGUCNestLevel();
+    (void) set_config_option("optimizer", "off", PGC_USERSET, PGC_S_SESSION, GUC_ACTION_SAVE, true, 0, false);
+
     SPI_connect();
     int ret = SPI_exec(sql.data, 0);
     SPI_finish();
+
+    AtEOXact_GUC(true, save_nestlevel);
 
     if (ret < 0)
       elog(ERROR, "pg_tpch: SPI INSERT failed for table %s: %d", table_.c_str(), ret);
